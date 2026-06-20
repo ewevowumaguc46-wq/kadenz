@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="简洁美观的大学课程表，支持编辑与本地保存">
+  <meta name="theme-color" content="#4f6ef7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="课程表">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>我的课程表</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #e8ecf1;
+      --text: #1a2332;
+      --text-muted: #6b7a90;
+      --accent: #4f6ef7;
+      --accent-hover: #3d5ce0;
+      --shadow: 0 4px 24px rgba(26, 35, 50, 0.06);
+      --radius: 12px;
+      --time-col-width: 56px;
+      --slot-height: 52px;
+      --header-height: 46px;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .header-left h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-left p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover {
+      background: #f0f3f8;
+    }
+
+    .btn-week {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      font-size: 1.25rem;
+      font-weight: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .week-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .week-selector {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .week-btn {
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .week-btn:hover {
+      background: #f0f3f8;
+    }
+
+    .week-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+    }
+
+    .week-num {
+      width: 100%;
+      padding: 6px 0;
+      font-size: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .week-num:hover {
+      background: #f0f3f8;
+    }
+
+    .week-num.selected {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .timetable-wrapper {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .timetable {
+      display: grid;
+      grid-template-columns: var(--time-col-width) repeat(5, minmax(0, 1fr));
+      position: relative;
+      min-width: 100%;
+    }
+
+    .day-header {
+      height: var(--header-height);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #fafbfc;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    .day-header.today {
+      color: var(--accent);
+      background: #f0f3ff;
+    }
+
+    .corner {
+      height: var(--header-height);
+      background: #fafbfc;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    .time-label {
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding: 4px 8px 0 0;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      height: var(--slot-height);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      user-select: none;
+    }
+
+    .grid-cell {
+      height: var(--slot-height);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+
+    .grid-cell:last-child {
+      border-right: none;
+    }
+
+    .courses-layer {
+      position: absolute;
+      top: var(--header-height);
+      left: var(--time-col-width);
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+    }
+
+    .course-block {
+      position: absolute;
+      border-radius: 6px;
+      padding: 5px 6px;
+      font-size: 0.75rem;
+      line-height: 1.3;
+      overflow: hidden;
+      pointer-events: auto;
+      transition: box-shadow 0.15s;
+      border-left: 3px solid rgba(0, 0, 0, 0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    @media (hover: hover) {
+      .course-block:hover {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        z-index: 10;
+      }
+    }
+
+    .course-block-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .course-block .name {
+      font-weight: 600;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      word-break: break-all;
+      flex: 1;
+      min-width: 0;
+      line-height: 1.25;
+    }
+
+    .course-edit-btn {
+      flex-shrink: 0;
+      padding: 2px 6px;
+      font-size: 0.6rem;
+      font-weight: 500;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.8);
+      color: inherit;
+      cursor: pointer;
+      transition: background 0.15s;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .course-edit-btn:hover {
+      background: #fff;
+    }
+
+    .course-edit-btn:active {
+      opacity: 0.75;
+    }
+
+    .course-block .meta {
+      opacity: 0.85;
+      font-size: 0.65rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+
+    .course-block .meta-teacher {
+      display: none;
+    }
+
+    /* 课程配色 */
+    .course-math    { background: #e8f0fe; color: #1a56db; border-left-color: #1a56db; }
+    .course-english { background: #fef3e8; color: #c45a0a; border-left-color: #c45a0a; }
+    .course-cs      { background: #e8faf0; color: #0d7a3e; border-left-color: #0d7a3e; }
+    .course-physics { background: #f3e8fe; color: #7c3aed; border-left-color: #7c3aed; }
+    .course-politics{ background: #fee8e8; color: #c41a1a; border-left-color: #c41a1a; }
+    .course-pe      { background: #e8f8fe; color: #0a7a9e; border-left-color: #0a7a9e; }
+
+    /* 弹窗 */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 35, 50, 0.4);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+
+    .modal h2 {
+      font-size: 1.15rem;
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 22px;
+    }
+
+    /* 移动端适配 */
+    @media (max-width: 640px) {
+      :root {
+        --time-col-width: 40px;
+        --slot-height: 56px;
+        --header-height: 40px;
+      }
+
+      .app {
+        padding: 16px 10px 28px;
+        padding-left: max(10px, env(safe-area-inset-left));
+        padding-right: max(10px, env(safe-area-inset-right));
+      }
+
+      header {
+        margin-bottom: 16px;
+        gap: 12px;
+      }
+
+      .header-left h1 {
+        font-size: 1.35rem;
+      }
+
+      .header-left p {
+        font-size: 0.78rem;
+      }
+
+      .btn {
+        padding: 8px 14px;
+        font-size: 0.8rem;
+      }
+
+      .timetable {
+        min-width: 560px;
+      }
+
+      .day-header {
+        padding: 0 2px;
+        font-size: 0.72rem;
+      }
+
+      .time-label {
+        font-size: 0.58rem;
+        padding: 4px 3px 0 0;
+      }
+
+      .course-block {
+        padding: 4px 4px;
+        font-size: 0.68rem;
+        border-radius: 5px;
+        border-left-width: 2px;
+      }
+
+      .course-block .name {
+        -webkit-line-clamp: 2;
+        font-size: 0.68rem;
+      }
+
+      .course-block .meta {
+        font-size: 0.58rem;
+      }
+
+      .course-edit-btn {
+        padding: 1px 4px;
+        font-size: 0.55rem;
+      }
+
+      /* 单节课：只显示课程名 + 修改按钮，避免叠字 */
+      .course-block[data-span="1"] .meta {
+        display: none;
+      }
+
+      .course-block[data-span="1"] .name {
+        -webkit-line-clamp: 3;
+        padding-right: 2px;
+      }
+
+      /* 两节课及以上：显示地点，教师信息放入 title 提示 */
+      .course-block[data-span="2"] .meta-location,
+      .course-block[data-span="3"] .meta-location,
+      .course-block[data-span="4"] .meta-location {
+        display: block;
+      }
+
+      .modal {
+        padding: 22px 18px;
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+    }
+
+    @media (min-width: 641px) {
+      .course-block .meta-teacher {
+        display: block;
+      }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="header-left">
+        <h1>我的课程表</h1>
+        <p id="week-label">2025–2026 学年 春季学期 · 第 <span id="current-week">12</span> 周</p>
+      </div>
+      <div class="week-controls">
+        <button class="btn btn-ghost btn-week" id="btn-prev-week" title="上一周">‹</button>
+        <button class="btn btn-primary" id="btn-add">+ 添加课程</button>
+        <button class="btn btn-ghost btn-week" id="btn-next-week" title="下一周">›</button>
+      </div>
+    </header>
+
+    <div class="timetable-wrapper">
+      <div class="timetable" id="timetable">
+        <!-- 由 JS 渲染 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加/编辑弹窗 -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h2 id="modal-title">添加课程</h2>
+      <form id="course-form">
+        <div class="form-group">
+          <label>课程名称</label>
+          <input type="text" id="f-name" placeholder="例如：高等数学" required>
+        </div>
+        <div class="form-group">
+          <label>授课教师</label>
+          <input type="text" id="f-teacher" placeholder="例如：张教授">
+        </div>
+        <div class="form-group">
+          <label>上课地点</label>
+          <input type="text" id="f-location" placeholder="例如：教学楼 A301">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>星期</label>
+            <select id="f-day" required>
+              <option value="0">周一</option>
+              <option value="1">周二</option>
+              <option value="2">周三</option>
+              <option value="3">周四</option>
+              <option value="4">周五</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>颜色</label>
+            <select id="f-color">
+              <option value="course-math">蓝色</option>
+              <option value="course-english">橙色</option>
+              <option value="course-cs">绿色</option>
+              <option value="course-physics">紫色</option>
+              <option value="course-politics">红色</option>
+              <option value="course-pe">青色</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>开始节次</label>
+            <select id="f-start" required></select>
+          </div>
+          <div class="form-group">
+            <label>结束节次</label>
+            <select id="f-end" required></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>上课周数</label>
+          <div class="week-selector" id="week-selector">
+            <button type="button" class="week-btn" data-week="all">全部周</button>
+            <button type="button" class="week-btn" data-week="odd">单周</button>
+            <button type="button" class="week-btn" data-week="even">双周</button>
+          </div>
+          <div class="week-grid" id="week-grid"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="btn-cancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const DAYS = ["周一", "周二", "周三", "周四", "周五"];
+    const SLOTS = [
+      { label: "08:00-8：45", start: 0 },
+      { label: "08:55-9：40", start: 1 },
+      { label: "10:00-10：45", start: 2 },
+      { label: "10:55-11：40", start: 3 },
+      { label: "中午", start: 4 },
+      { label: "", start: 5 },
+    ];
+    const TOTAL_SLOTS = SLOTS.length;
+    const STORAGE_KEY = "mytimetable_data";
+    const WEEK_STORAGE_KEY = "mytimetable_current_week";
+
+    let currentWeek = 12;
+
+    function loadWeekFromStorage() {
+      try {
+        const saved = localStorage.getItem(WEEK_STORAGE_KEY);
+        if (saved) {
+          currentWeek = parseInt(saved, 10) || 12;
+        }
+      } catch (_) {
+        currentWeek = 12;
+      }
+    }
+
+    function saveWeekToStorage() {
+      localStorage.setItem(WEEK_STORAGE_KEY, currentWeek.toString());
+    }
+
+    function updateWeekDisplay() {
+      document.getElementById("current-week").textContent = currentWeek;
+    }
+
+    function prevWeek() {
+      if (currentWeek > 1) {
+        currentWeek--;
+        saveWeekToStorage();
+        updateWeekDisplay();
+        renderTimetable();
+      }
+    }
+
+    function nextWeek() {
+      if (currentWeek < 20) {
+        currentWeek++;
+        saveWeekToStorage();
+        updateWeekDisplay();
+        renderTimetable();
+      }
+    }
+
+    function getLayoutMetrics() {
+      const root = getComputedStyle(document.documentElement);
+      return {
+        slotHeight: parseFloat(root.getPropertyValue("--slot-height")) || 52,
+        timeColWidth: parseFloat(root.getPropertyValue("--time-col-width")) || 56,
+        blockPad: window.innerWidth <= 640 ? 3 : 4,
+      };
+    }
+
+    function getSlotHeight() {
+      return getLayoutMetrics().slotHeight;
+    }
+
+    const DEFAULT_COURSES = [
+      { id: 1, name: "PHP技术与应用项目实战", teacher: "徐艺铭", location: "SX04503", day: 0, start: 0, end: 2, color: "course-cs", weeks: [17, 18] },
+      { id: 2, name: "PHP技术与应用项目实战", teacher: "徐艺铭", location: "SX04503", day: 2, start: 0, end: 2, color: "course-cs", weeks: [17, 18] },
+      { id: 3, name: "PHP技术与应用项目实战", teacher: "徐艺铭", location: "SX04503", day: 3, start: 2, end: 5, color: "course-cs", weeks: [17, 18] },
+      { id: 4, name: "PHP技术与应用项目实战", teacher: "徐艺铭", location: "SX04503", day: 4, start: 0, end: 2, color: "course-cs", weeks: [17, 18] },
+    ];
+
+    let courses = [];
+    let nextId = 5;
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (Array.isArray(data.courses) && data.courses.length > 0) {
+            courses = data.courses;
+            nextId = data.nextId || Math.max(...courses.map((c) => c.id)) + 1;
+            return;
+          }
+        }
+      } catch (_) {
+        /* 数据损坏时回退到默认课程 */
+      }
+      courses = DEFAULT_COURSES.map((c) => ({ ...c }));
+      nextId = DEFAULT_COURSES.length > 0 ? Math.max(...DEFAULT_COURSES.map((c) => c.id)) + 1 : 1;
+      saveToStorage();
+    }
+
+    function saveToStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ courses, nextId }));
+    }
+    const timetableEl = document.getElementById("timetable");
+    const modal = document.getElementById("modal");
+    const form = document.getElementById("course-form");
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function getTodayIndex() {
+      const d = new Date().getDay();
+      if (d >= 1 && d <= 5) return d - 1;
+      return -1;
+    }
+
+    function isCourseVisible(course) {
+      if (!course.weeks || course.weeks.length === 0) {
+        return true;
+      }
+      return course.weeks.includes(currentWeek);
+    }
+
+    function renderTimetable() {
+      const todayIdx = getTodayIndex();
+      const { slotHeight, blockPad } = getLayoutMetrics();
+      let html = `<div class="corner"></div>`;
+
+      DAYS.forEach((day, i) => {
+        html += `<div class="day-header${i === todayIdx ? " today" : ""}">${day}</div>`;
+      });
+
+      SLOTS.forEach((slot) => {
+        const timeText = window.innerWidth <= 640 ? slot.label.replace(/^0/, "") : slot.label;
+        html += `<div class="time-label">${timeText}</div>`;
+        for (let d = 0; d < 5; d++) {
+          html += `<div class="grid-cell" data-day="${d}" data-slot="${slot.start}"></div>`;
+        }
+      });
+
+      timetableEl.innerHTML = html;
+
+      const layer = document.createElement("div");
+      layer.className = "courses-layer";
+      layer.style.height = TOTAL_SLOTS * slotHeight + "px";
+
+      const colWidth = 100 / 5;
+      const gap = blockPad * 2;
+
+      courses.forEach((c) => {
+        if (!isCourseVisible(c)) {
+          return;
+        }
+        const block = document.createElement("div");
+        const span = c.end - c.start + 1;
+        block.className = `course-block ${c.color}`;
+        block.dataset.span = String(span);
+        block.style.top = c.start * slotHeight + blockPad + "px";
+        block.style.height = span * slotHeight - gap + "px";
+        block.style.left = `calc(${c.day * colWidth}% + ${blockPad}px)`;
+        block.style.width = `calc(${colWidth}% - ${gap}px)`;
+        block.innerHTML = `
+          <div class="course-block-header">
+            <div class="name">${escapeHtml(c.name)}</div>
+            <button type="button" class="course-edit-btn" title="修改课程">修改</button>
+          </div>
+          <div class="meta meta-location">${escapeHtml(c.location)}</div>
+          <div class="meta meta-teacher">${escapeHtml(c.teacher)}</div>
+        `;
+        block.title = `${c.name}\n${c.teacher} · ${c.location}`;
+        block.querySelector(".course-edit-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          openEdit(c);
+        });
+        layer.appendChild(block);
+      });
+
+      timetableEl.appendChild(layer);
+    }
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderTimetable, 150);
+    });
+
+    function populateSlotSelects() {
+      const startSel = document.getElementById("f-start");
+      const endSel = document.getElementById("f-end");
+      startSel.innerHTML = "";
+      endSel.innerHTML = "";
+      SLOTS.forEach((s, i) => {
+        const opt1 = new Option(`第 ${i + 1} 节 (${s.label})`, i);
+        const opt2 = new Option(`第 ${i + 1} 节 (${s.label})`, i);
+        startSel.add(opt1);
+        endSel.add(opt2);
+      });
+      endSel.value = 1;
+    }
+
+    function renderWeekSelector(selectedWeeks = []) {
+      const grid = document.getElementById("week-grid");
+      let html = "";
+      for (let i = 1; i <= 20; i++) {
+        const isSelected = selectedWeeks.includes(i);
+        html += `<button type="button" class="week-num${isSelected ? " selected" : ""}" data-week="${i}">${i}</button>`;
+      }
+      grid.innerHTML = html;
+
+      grid.querySelectorAll(".week-num").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          btn.classList.toggle("selected");
+        });
+      });
+
+      document.querySelectorAll(".week-btn").forEach((btn) => {
+        btn.classList.remove("active");
+      });
+      if (selectedWeeks.length === 0) {
+        document.querySelector('[data-week="all"]').classList.add("active");
+      } else if (selectedWeeks.length === 10 && selectedWeeks.every((w) => w % 2 === 1)) {
+        document.querySelector('[data-week="odd"]').classList.add("active");
+      } else if (selectedWeeks.length === 10 && selectedWeeks.every((w) => w % 2 === 0)) {
+        document.querySelector('[data-week="even"]').classList.add("active");
+      }
+    }
+
+    function selectAllWeeks() {
+      document.querySelectorAll(".week-num").forEach((btn) => {
+        btn.classList.add("selected");
+      });
+      document.querySelectorAll(".week-btn").forEach((btn) => btn.classList.remove("active"));
+      document.querySelector('[data-week="all"]').classList.add("active");
+    }
+
+    function selectOddWeeks() {
+      document.querySelectorAll(".week-num").forEach((btn) => {
+        btn.classList.toggle("selected", parseInt(btn.dataset.week) % 2 === 1);
+      });
+      document.querySelectorAll(".week-btn").forEach((btn) => btn.classList.remove("active"));
+      document.querySelector('[data-week="odd"]').classList.add("active");
+    }
+
+    function selectEvenWeeks() {
+      document.querySelectorAll(".week-num").forEach((btn) => {
+        btn.classList.toggle("selected", parseInt(btn.dataset.week) % 2 === 0);
+      });
+      document.querySelectorAll(".week-btn").forEach((btn) => btn.classList.remove("active"));
+      document.querySelector('[data-week="even"]').classList.add("active");
+    }
+
+    function getSelectedWeeks() {
+      const selected = [];
+      document.querySelectorAll(".week-num.selected").forEach((btn) => {
+        selected.push(parseInt(btn.dataset.week));
+      });
+      return selected.sort((a, b) => a - b);
+    }
+
+    let editingId = null;
+
+    function openAdd() {
+      editingId = null;
+      document.getElementById("modal-title").textContent = "添加课程";
+      document.getElementById("btn-submit").textContent = "保存";
+      form.reset();
+      populateSlotSelects();
+      renderWeekSelector([]);
+      modal.classList.add("open");
+    }
+
+    function openEdit(course) {
+      editingId = course.id;
+      document.getElementById("modal-title").textContent = "修改课程";
+      document.getElementById("btn-submit").textContent = "确定";
+      document.getElementById("f-name").value = course.name;
+      document.getElementById("f-teacher").value = course.teacher;
+      document.getElementById("f-location").value = course.location;
+      document.getElementById("f-day").value = course.day;
+      document.getElementById("f-color").value = course.color;
+      populateSlotSelects();
+      document.getElementById("f-start").value = course.start;
+      document.getElementById("f-end").value = course.end;
+      renderWeekSelector(course.weeks || []);
+      modal.classList.add("open");
+    }
+
+    function closeModal() {
+      modal.classList.remove("open");
+      editingId = null;
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = {
+        name: document.getElementById("f-name").value.trim(),
+        teacher: document.getElementById("f-teacher").value.trim(),
+        location: document.getElementById("f-location").value.trim(),
+        day: +document.getElementById("f-day").value,
+        start: +document.getElementById("f-start").value,
+        end: +document.getElementById("f-end").value,
+        color: document.getElementById("f-color").value,
+        weeks: getSelectedWeeks(),
+      };
+
+      if (data.start > data.end) {
+        alert("开始节次不能晚于结束节次");
+        return;
+      }
+
+      if (editingId !== null) {
+        const idx = courses.findIndex((c) => c.id === editingId);
+        courses[idx] = { ...courses[idx], ...data };
+      } else {
+        courses.push({ id: nextId++, ...data });
+      }
+
+      saveToStorage();
+      closeModal();
+      renderTimetable();
+    });
+
+    document.getElementById("btn-add").addEventListener("click", openAdd);
+    document.getElementById("btn-cancel").addEventListener("click", closeModal);
+    document.getElementById("btn-prev-week").addEventListener("click", prevWeek);
+    document.getElementById("btn-next-week").addEventListener("click", nextWeek);
+    document.querySelector('[data-week="all"]')?.addEventListener("click", selectAllWeeks);
+    document.querySelector('[data-week="odd"]')?.addEventListener("click", selectOddWeeks);
+    document.querySelector('[data-week="even"]')?.addEventListener("click", selectEvenWeeks);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    loadFromStorage();
+    loadWeekFromStorage();
+    populateSlotSelects();
+    updateWeekDisplay();
+    renderTimetable();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {
+          /* 本地 file:// 打开时无法注册，需通过本地服务器访问 */
+        });
+      });
+    }
+  </script>
+</body>
+</html>
